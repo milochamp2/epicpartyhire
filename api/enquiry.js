@@ -14,6 +14,7 @@
 import { buildHtml, buildSubject, buildText } from './_email-template.js';
 
 const TO_EMAIL = 'melbourne@epicpartyhire.com.au';
+const CC_EMAILS = ['matt@limitlesslandscapes.com.au', 'trev@limitlesslandscapes.com.au'];
 const emailRegex = /^[A-Za-z0-9._%+'-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 const MIN_FILL_MS = 3000;
 const MAX_AGE_MS = 1000 * 60 * 60 * 6;
@@ -133,6 +134,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         from,
         to: [TO_EMAIL],
+        cc: CC_EMAILS,
         reply_to: fields.email,
         subject: buildSubject(fields),
         html,
