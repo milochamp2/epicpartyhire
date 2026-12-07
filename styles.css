@@ -872,6 +872,7 @@ html.modal-open{overflow:hidden}
 .gallery-grid{grid-auto-flow:dense}
 .gallery-tile--tall{grid-row:span 2}
 .gallery-tile--photo{background:#0b0e1d}
+.gallery-tile--low img{object-position:50% 66%}
 .gallery-tile--photo img{transition:transform .5s ease}
 .gallery-tile--photo:hover img{transform:scale(1.04)}
 .gallery-tile--photo::after{content:"";position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(to top,rgba(5,7,16,.78),transparent);pointer-events:none}
