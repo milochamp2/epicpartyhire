@@ -90,8 +90,16 @@ export default async function handler(req, res) {
     phone: tidy(data.phone, 30),
     date: tidy(data.date, 10),
     eventType: tidy(data.eventType, 70),
-    suburb: tidy(data.suburb, 100),
-    item: tidy(data.item, 120),
+    startTime: tidy(data.startTime, 5),
+    // "suburb" and "item" are still accepted from browsers holding an older copy of the form.
+    address: tidy(data.address || data.suburb, 200),
+    products: [...new Set((Array.isArray(data.products) ? data.products : [data.item])
+      .slice(0, 20).map((p) => tidy(p, 120)).filter(Boolean))],
+    slushiePackage: tidy(data.slushiePackage, 80),
+    flavour1: tidy(data.flavour1, 60),
+    flavour2: tidy(data.flavour2, 60),
+    noStairs: tidy(data.noStairs, 10),
+    access: tidy(data.access, 300),
     notes: tidy(data.notes, 1800, true),
   };
   if (!fields.name || !emailRegex.test(fields.email)) {
@@ -103,7 +111,10 @@ export default async function handler(req, res) {
   if (fields.date && !/^\d{4}-\d{2}-\d{2}$/.test(fields.date)) {
     return res.status(422).json({ ok: false, error: 'Invalid event date.' });
   }
-  if (spammy(Object.values(fields).join(' '))) {
+  if (fields.startTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(fields.startTime)) {
+    return res.status(422).json({ ok: false, error: 'Invalid start time.' });
+  }
+  if (spammy(Object.values(fields).flat().join(' '))) {
     return res.status(200).json({ ok: true });
   }
   const apiKey = process.env.RESEND_API_KEY;

@@ -51,12 +51,57 @@ function preselectProduct(item) {
   if (!hireSelect || !item) return;
   const match = [...hireSelect.options].find((o) => o.value === item || o.textContent.trim() === item);
   hireSelect.value = match?.value ?? 'Something else / not sure yet';
+  updateSlushieFields();
   // Briefly highlight the field so customers see their selection was added.
   hireSelect.classList.remove('is-selected');
   void hireSelect.offsetWidth;
   hireSelect.classList.add('is-selected');
   setTimeout(() => hireSelect.classList.remove('is-selected'), 2600);
 }
+
+// Slushie questions only show when a chosen item or package comes with a slushie machine.
+const enquiryForm = document.getElementById('event-form');
+const slushieFields = document.getElementById('slushie-fields');
+const slushiePackage = document.getElementById('slushie-package');
+const SLUSHIE_PACKAGES = [
+  [/^Double slushie/, 'Double $250 (2 flavours)'],
+  [/^Mini double slushie/, 'Mini double $200 (2 flavours)'],
+  [/^Single slushie/, 'Single $180 (1 flavour)'],
+  [/^(VIP Night|Corporate Events)/, 'Included in my package (2 flavours)'],
+  [/^Kids Party/, 'Included in my package (1 flavour)'],
+  [/^Slushie machine/, ''],
+];
+function chosenProducts() {
+  const extras = [...(enquiryForm?.querySelectorAll('input[name="extras"]:checked') ?? [])].map((box) => box.value);
+  return [...new Set([hireSelect?.value, ...extras].filter(Boolean))];
+}
+function updateSecondFlavour() {
+  const label = document.getElementById('flavour-two-label');
+  if (label) label.hidden = /1 flavour/.test(slushiePackage?.value ?? '');
+}
+function updateSlushieFields() {
+  if (!slushieFields || !slushiePackage) return;
+  const products = chosenProducts();
+  const match = SLUSHIE_PACKAGES.find(([pattern]) => products.some((p) => pattern.test(p)));
+  slushieFields.hidden = !match;
+  // Only refill the package when the machine changes, so a customer's own choice is kept.
+  const key = match ? String(match[0]) : '';
+  if (slushieFields.dataset.match !== key) {
+    slushieFields.dataset.match = key;
+    slushiePackage.value = match?.[1] ?? '';
+  }
+  updateSecondFlavour();
+}
+hireSelect?.addEventListener('change', updateSlushieFields);
+document.getElementById('form-extras')?.addEventListener('change', updateSlushieFields);
+slushiePackage?.addEventListener('change', updateSecondFlavour);
+// Runs after the browser has cleared the fields.
+enquiryForm?.addEventListener('reset', () => setTimeout(() => {
+  document.getElementById('form-extras')?.removeAttribute('open');
+  updateSlushieFields();
+}));
+// Match the form to any values the browser restored after Back or refresh.
+window.addEventListener('pageshow', updateSlushieFields);
 
 // "Order & pay" on a package remembers the package so the order form is prefilled.
 document.querySelectorAll('.order-link').forEach((link) => {
@@ -117,7 +162,7 @@ function setStatus(message, isError = false, fallbackHref = null) {
 }
 
 function makeMailto(details) {
-  const subject = `EPIC Party Hire enquiry — ${details.item || 'New event'}`;
+  const subject = `EPIC Party Hire enquiry — ${details.products[0] || 'New event'}`;
   const body = [
     'Hi EPIC Party Hire crew,', '',
     'I would like to enquire about an event:', '',
@@ -125,10 +170,16 @@ function makeMailto(details) {
     `Email: ${details.email}`,
     `Phone: ${details.phone || 'Not supplied'}`,
     `Event date: ${details.date || 'Not supplied'}`,
+    `Start time: ${details.startTime || 'Not supplied'}`,
     `Event type: ${details.eventType || 'Not supplied'}`,
-    `Event suburb: ${details.suburb || 'Not supplied'}`,
-    `Hire / package: ${details.item || 'Not sure yet'}`,
-    `Notes: ${details.notes || 'None'}`, '',
+    `Event address: ${details.address || 'Not supplied'}`,
+    `Products: ${details.products.join(', ') || 'Not sure yet'}`,
+    ...(details.slushiePackage ? [`Slushie machine package: ${details.slushiePackage}`] : []),
+    ...(details.flavour1 ? [`First flavour: ${details.flavour1}`] : []),
+    ...(details.flavour2 ? [`Second flavour: ${details.flavour2}`] : []),
+    `Delivery access without stairs: ${details.noStairs || 'Not supplied'}`,
+    `Delivery access: ${details.access || 'Not supplied'}`,
+    `Message: ${details.notes || 'None'}`, '',
     'Could you please confirm availability, inclusions, delivery and final pricing?', '',
     'Thanks!',
   ].join('\n');
@@ -139,14 +190,22 @@ form?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const nameInput = document.getElementById('customer-name');
   const emailInput = document.getElementById('customer-email');
+  const hasSlushie = Boolean(slushieFields && !slushieFields.hidden);
+  const twoFlavours = hasSlushie && !document.getElementById('flavour-two-label')?.hidden;
   const details = {
     name: getValue('name'),
     email: getValue('email'),
     phone: getValue('phone'),
     date: getValue('date'),
     eventType: getValue('eventType'),
-    suburb: getValue('suburb'),
-    item: getValue('item'),
+    startTime: getValue('startTime'),
+    address: getValue('address'),
+    products: chosenProducts(),
+    slushiePackage: hasSlushie ? getValue('slushiePackage') : '',
+    flavour1: hasSlushie ? getValue('flavour1') : '',
+    flavour2: twoFlavours ? getValue('flavour2') : '',
+    noStairs: getValue('noStairs'),
+    access: getValue('access'),
     notes: getValue('notes'),
     website: getValue('website'), // spam trap; should stay blank
   };
